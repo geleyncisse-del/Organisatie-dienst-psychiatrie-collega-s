@@ -1,0 +1,15 @@
+{
+  "name": "wachtrooster",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild vendor/entry.js --bundle --minify --format=esm --target=es2022 --legal-comments=eof --outfile=vendor/firebase.js",
+    "test": "firebase emulators:exec --only firestore --project demo-wachtrooster \"node --test tests/rules.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "esbuild": "^0.25.0",
+    "firebase": "^13.5.1",
+    "firebase-tools": "^16.0.1"
+  }
+}

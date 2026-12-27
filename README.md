@@ -1,21 +1,28 @@
 # Wachtrooster psychiatrie
 
-Webapp om de wachten, aanwezigheden, verlof en congressen van de dienst psychiatrie bij te houden.
+Website om de wachten, aanwezigheden, verlof en congressen van een dienst bij te houden. Collega's melden zich aan met hun eigen e-mailadres en zien allemaal hetzelfde rooster.
 
-Live versie (gedeelde gegevens voor het hele team): https://claude.ai/artifact/VTkbPdnqTf2GxoeQQiGhfu
+**De website in gebruik nemen: zie [HANDLEIDING.md](HANDLEIDING.md).**
 
 ## Functies
-- Maandrooster met wachtarts per dag, weekends en (Belgische) feestdagen
+- Maandrooster met wachtarts per dag, weekends en Belgische feestdagen
 - Aanwezigheden per halve dag, verlof, congres, opleiding en ziekte
-- Desiderata: dagen waarop een arts niet van wacht kan zijn
-- Wachtpatroon per arts: volledige week, werkweek + weekend apart, korte blokken of losse dagen
-- Automatische verdeling met eerlijke balans tussen weekdagen en weekend-/feestdagen (wachtfactor voor deeltijds)
+- Desiderata en een wachtpatroon per arts
+- Automatische, eerlijke verdeling van week- en weekenddagen
 - Wachtwissels aanvragen, aanvaarden en weigeren
-- Team: welke artsen aan het wachtsysteem deelnemen
+- Login per collega, met de rollen lid en beheerder
+- Back-up downloaden en terugzetten
 
 ## Technisch
-Eén bestand: `index.html` (HTML, CSS en JavaScript, geen build nodig).
+Statische website zonder server. Aanmelden en opslag gebeuren met Firebase (Authentication en Firestore).
 
-De gedeelde opslag werkt alleen wanneer de pagina als Claude-artifact op claude.ai geopend wordt.
-Buiten claude.ai (bv. lokaal of via GitHub Pages) draait de pagina in lokale modus:
-alle gegevens blijven dan alleen in die ene browser bewaard.
+| Bestand | Inhoud |
+| --- | --- |
+| `index.html`, `style.css`, `app.js` | De app |
+| `store.js` | Koppeling met Firebase |
+| `config.js` | Gegevens van het Firebase-project (geen geheim) |
+| `firestore.rules` | Wie wat mag lezen en wijzigen; publiceren in de Firebase-console |
+| `vendor/firebase.js` | Firebase-bibliotheek, gebundeld met `npm run build` |
+| `tests/` | Test van de toegangsregels: `npm install && npm test` (Java 25 nodig) |
+
+Zet nooit namen, e-mailadressen of back-ups in deze repository. Die horen enkel in de database.

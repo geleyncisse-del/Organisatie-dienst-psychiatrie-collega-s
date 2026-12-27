@@ -1,0 +1,106 @@
+rules_version = '2';
+
+// Toegang tot het wachtrooster.
+// - Alleen wie in "leden" staat (document-id = e-mailadres in kleine letters) en
+//   zijn e-mailadres bevestigd heeft, kan iets lezen.
+// - rol "beheerder": mag alles. rol "lid": enkel eigen gegevens en wissels.
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function ingelogd() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function mail() { return request.auth.token.email.lower(); }
+    function lidPad() { return /databases/$(db)/documents/leden/$(mail()); }
+    function isLid() { return ingelogd() && exists(lidPad()); }
+    function lid() { return get(lidPad()).data; }
+    function beheer() { return isLid() && lid().rol == 'beheerder'; }
+    function eigen(arts) {
+      return isLid() && (lid().rol == 'beheerder' || (lid().dr != '' && lid().dr == arts));
+    }
+
+    match /leden/{email} {
+      allow get: if (ingelogd() && mail() == email) || beheer();
+      allow list: if beheer();
+      // Een beheerder kan zichzelf niet per ongeluk buitensluiten.
+      allow create, update: if beheer()
+        && email == email.lower()
+        && request.resource.data.keys().hasOnly(['dr', 'rol'])
+        && request.resource.data.dr is string
+        && request.resource.data.rol in ['beheerder', 'lid']
+        && (email != mail() || request.resource.data.rol == 'beheerder');
+      allow delete: if beheer() && email != mail();
+    }
+
+    match /cfg/{id} {
+      allow read: if isLid();
+      allow write: if beheer();
+    }
+
+    match /des/{arts} {
+      allow read: if isLid();
+      allow write: if eigen(arts);
+    }
+
+    match /pref/{arts} {
+      allow read: if isLid();
+      allow write: if eigen(arts);
+    }
+
+    match /abs/{id} {
+      function geldig() {
+        let a = request.resource.data;
+        return a.type in ['verlof', 'congres', 'opleiding', 'ziekte', 'andere']
+          && a.from is string && a.to is string && a.from <= a.to
+          && a.note is string && a.note.size() <= 200;
+      }
+      allow read: if isLid();
+      allow create: if eigen(request.resource.data.dr) && geldig();
+      allow update: if eigen(resource.data.dr) && eigen(request.resource.data.dr) && geldig();
+      allow delete: if eigen(resource.data.dr);
+    }
+
+    match /swaps/{id} {
+      function veranderd() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+      function naarMij() {
+        return resource.data.from != lid().dr && resource.data.to in ['', lid().dr];
+      }
+      allow read: if isLid();
+      allow create: if beheer() || (eigen(request.resource.data.from)
+        && request.resource.data.status == 'open'
+        && request.resource.data.dd is map
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 200);
+      allow update: if beheer() || (isLid() && lid().dr != ''
+        && resource.data.status == 'open'
+        && veranderd().hasOnly(['status', 'taker'])
+        && (
+          (resource.data.from == lid().dr && request.resource.data.status == 'ingetrokken')
+          || (naarMij() && request.resource.data.status in ['geweigerd', 'verlopen'])
+          || (naarMij() && request.resource.data.status == 'aanvaard'
+              && request.resource.data.taker == lid().dr)
+        ));
+      allow delete: if beheer();
+    }
+
+    match /months/{maand} {
+      // Een lid kan het rooster enkel wijzigen door in dezelfde bewerking een open
+      // wissel te aanvaarden, en enkel op de dagen van die wissel.
+      function viaWissel() {
+        let pad = /databases/$(db)/documents/swaps/$(request.resource.data.w);
+        let voor = get(pad).data;
+        let na = getAfter(pad).data;
+        return voor.status == 'open'
+          && na.status == 'aanvaard'
+          && na.taker == lid().dr
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['d', 'w'])
+          && request.resource.data.d.diff(resource.data.d).affectedKeys().hasOnly(voor.dd[maand]);
+      }
+      allow read: if isLid();
+      allow create, delete: if beheer();
+      allow update: if beheer() || (isLid() && lid().dr != '' && viaWissel());
+    }
+  }
+}
