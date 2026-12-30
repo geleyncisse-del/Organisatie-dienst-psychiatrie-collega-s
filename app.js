@@ -100,7 +100,7 @@ function runs(id){const o=[];let cur=null;Object.keys(S.R).filter(s=>s>=TODAY&&S
 const runOpts=(id,sel)=>runs(id).map(r=>{const ds=monthDaysRange(r.a,r.b);return(r.a!==r.b?[r.a+'|'+r.b]:[]).concat(ds.length>1?ds.map(s=>s+'|'+s):[r.a+'|'+r.a])}).flat().map(v=>{const[a,b]=v.split('|'),full=runs(id).some(r=>r.a===a&&r.b===b&&a!==b);return `<option value="${v}"${v===sel?' selected':''}>${full?'Volledige blok: ':'  '}${esc(fmtR(a,b))}${a===b&&isWE(a)?' (weekend/feestdag)':''}</option>`}).join('');
 function setRange(days,id){const by={};days.forEach(s=>(by[s.slice(0,7)]??=[]).push(s));for(const m in by){const o={...(S.M[m]||{})};by[m].forEach(s=>{id?o[s.slice(8)]=id:delete o[s.slice(8)]});setMonth(m,o)}}
 function dayDlg(s){const w=S.R[s],hn=hol(s),ws=wkStart(s);
- const why=id=>[absent(id,s)&&TYPES[absent(id,s).type].toLowerCase(),noWacht(id,s)&&'desideratum'].filter(Boolean).join(', ');
+ const why=id=>[absent(id,s)&&TYPES[absent(id,s).type].toLowerCase(),noWacht(id,s)&&'desideratum',vrij(id,s)&&'vaste vrije dag'].filter(Boolean).join(', ');
  const pres=act().filter(d=>works(d.id,s)),ab=act().filter(d=>absent(d.id,s)),nw=act().filter(d=>noWacht(d.id,s));
  modal(`<h2>${esc(fmt(s))}</h2><p class="muted">${isWE(s)?'Weekend-/feestdagwacht':'Weekwacht'}${hn?' · '+esc(hn):''}</p>
  <h3>Van wacht</h3>${!isAdmin()?chip(w):`<div class="bar"><select id="ws" class="grow"><option value="">— niemand —</option>${wd().map(d=>{const y=why(d.id);return `<option value="${esc(d.id)}"${d.id===w?' selected':''}>${esc(d.name)}${y?' ⚠ '+esc(y):''}</option>`}).join('')}</select></div>
@@ -112,7 +112,7 @@ function dayDlg(s){const w=S.R[s],hn=hol(s),ws=wkStart(s);
  <h3>Afwezig</h3><p>${ab.length?ab.map(d=>{const a=absent(d.id,s);return esc(d.name)+' — '+esc(TYPES[a.type])+(a.note?' <span class="muted">('+esc(a.note)+')</span>':'')}).join('<br>'):'<span class="muted">Niemand</span>'}</p>
  <h3>Kan niet van wacht (desiderata)</h3><p>${nw.length?esc(nw.map(d=>d.name).join(', ')):'<span class="muted">Niemand</span>'}</p>`);
  if($('#rgf')){const chk=()=>{const v=$('#ws').value,f=$('#wf').value,t=$('#wt').value;if(!v||!f||!t||t<f){$('#rgw').textContent='';return}
-   const bad=monthDaysRange(f,t).filter(x=>absent(v,x)||noWacht(v,x));$('#rgw').textContent=(monthDaysRange(f,t).length)+' dag(en)'+(bad.length?' · let op, '+nm(v)+' is afwezig of heeft een desideratum op '+bad.map(fmt).join(', '):'')};
+   const bad=monthDaysRange(f,t).filter(x=>absent(v,x)||noWacht(v,x)||vrij(v,x));$('#rgw').textContent=(monthDaysRange(f,t).length)+' dag(en)'+(bad.length?' · let op, '+nm(v)+' is afwezig, heeft een desideratum of is standaard vrij op '+bad.map(fmt).join(', '):'')};
   $('#ws').onchange=chk;$('#wf').onchange=chk;$('#wt').onchange=chk;chk();
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const[a,z]=b.dataset.r.split('|');$('#wf').value=a;$('#wt').value=z;chk()});
   $('#rgf').onsubmit=e=>{e.preventDefault();const f=$('#wf').value,t=$('#wt').value;if(!f||!t||t<f)return toast('Kies een geldige periode');
@@ -122,9 +122,14 @@ function dayDlg(s){const w=S.R[s],hn=hol(s),ws=wkStart(s);
  if($('#swp'))$('#swp').onclick=()=>{close();pre=runOf(s,me);location.hash='wissels'}}
 
 const BL={week:'Volledige week (ma–zo)',werk:'Werkweek (ma–vr) en weekend apart',kort:'Korte blokken',dag:'Losse dagen, nooit twee na elkaar'};
-const pref=id=>{const p=S.pref[id]||{},a=(p.allow||[]).filter(k=>BL[k]);return{allow:a.length?a:['werk'],n:Math.min(6,Math.max(2,+p.n||3))}};
-const prefTxt=id=>{if(dr(id)?.wacht===false)return '— geen wacht';const p=pref(id);return p.allow.map(k=>k==='kort'?'blokken van max. '+p.n+' dagen':BL[k].toLowerCase()).join(', ')};
-function autoDlg(){modal(`<h2>Automatisch verdelen</h2><p>Vult de lege wachten van <b>${mLabel(S.ym)}</b> in volgens het wachtpatroon dat elke arts zelf kiest (volledige week, werkweek, korte blokken of losse dagen). Weekends kunnen altijd aan iedereen toegewezen worden, zodat iedereen ongeveer evenveel weekenddagen doet. Er wordt rekening gehouden met afwezigheden, desiderata${+cfg().gap?', minstens '+(+cfg().gap)+' rustdag(en) tussen twee blokken':''} en de wachtfactor, zodat week- en weekenddagen over het jaar eerlijk verdeeld raken.</p>
+const VR={mag:'Ja, ook op mijn vaste vrije dagen',heel:'Niet op volledig vrije dagen',half:'Niet op volledig én half vrije dagen'};
+const DAG=['','maandag','dinsdag','woensdag','donderdag','vrijdag'];
+const pref=id=>{const p=S.pref[id]||{},a=(p.allow||[]).filter(k=>BL[k]);return{allow:a.length?a:['werk'],n:Math.min(6,Math.max(2,+p.n||3)),vrij:VR[p.vrij]?p.vrij:'mag'}};
+// Vaste vrije dag waarop deze arts niet van wacht wil zijn. Weekends en feestdagen vallen hier buiten.
+const vrij=(id,s)=>{const v=pref(id).vrij;if(v==='mag'||isWE(s))return false;const g=parse(s).getDay(),z=slots(dr(id)),n=z.has(g+'v')+z.has(g+'n');return v==='heel'?n===0:n<2};
+const vrijTxt=id=>{const z=slots(dr(id));return [1,2,3,4,5].map(g=>{const v=z.has(g+'v'),n=z.has(g+'n');return v&&n?'':DAG[g]+(v?'namiddag':n?'voormiddag':'')}).filter(Boolean).join(', ')};
+const prefTxt=id=>{if(dr(id)?.wacht===false)return '— geen wacht';const p=pref(id);return p.allow.map(k=>k==='kort'?'blokken van max. '+p.n+' dagen':BL[k].toLowerCase()).join(', ')+(p.vrij==='mag'?'':p.vrij==='heel'?'; niet op vrije dagen':'; niet op (half) vrije dagen')};
+function autoDlg(){modal(`<h2>Automatisch verdelen</h2><p>Vult de lege wachten van <b>${mLabel(S.ym)}</b> in volgens het wachtpatroon dat elke arts zelf kiest (volledige week, werkweek, korte blokken of losse dagen). Weekends kunnen altijd aan iedereen toegewezen worden, zodat iedereen ongeveer evenveel weekenddagen doet. Er wordt rekening gehouden met afwezigheden, desiderata, vaste vrije dagen (als een arts dat zo koos)${+cfg().gap?', minstens '+(+cfg().gap)+' rustdag(en) tussen twee blokken':''} en de wachtfactor, zodat week- en weekenddagen over het jaar eerlijk verdeeld raken.</p>
  <ul class="small">${wd().map(d=>`<li><b>${esc(d.name)}</b>: ${esc(prefTxt(d.id))}</li>`).join('')}</ul>
  <label class="bar"><input type="checkbox" id="ow"> Bestaande wachten vanaf vandaag opnieuw verdelen</label><button class="pri" id="go">Verdelen</button>`);
  $('#go').onclick=()=>{const prev={...(S.M[S.ym]||{})},r=auto(S.ym,$('#ow').checked);setMonth(S.ym,r.o);close();
@@ -136,19 +141,24 @@ function auto(ym,ow){const R={...S.R},days=monthDays(ym),y=ym.slice(0,4),gap=+cf
  for(const s in R)if(s.startsWith(y)&&c.wk[R[s]]!=null)c[isWE(s)?'we':'wk'][R[s]]++;
  const free=(id,x)=>!absent(id,x)&&!noWacht(id,x);const mWe=()=>docs.reduce((a,d)=>a+c.we[d.id]/(+d.factor||1),0)/(docs.length||1);
  let n=0;const miss=[];
- for(const d of days){if(R[d])continue;
+ // Eén keuze kan later in de week beginnen (bij een vaste vrije dag); daarom herhalen tot dag d zelf ingevuld is.
+ for(const d of days)while(!R[d]){
   const run=[d];for(let x=addD(d,1);x.startsWith(ym)&&!R[x]&&wkStart(x)===wkStart(d);x=addD(x,1))run.push(x);
   const we=isWE(d),opts=[];
-  for(const doc of docs){const id=doc.id,p=pref(id);if(!free(id,d))continue;
-   let ok=true;for(let k=1;k<=gap;k++)if(R[addD(d,-k)]===id)ok=false;if(!ok)continue;
+  for(const doc of docs){const id=doc.id,p=pref(id);
+   let i=0;while(i<run.length&&vrij(id,run[i]))i++;
+   const r=run.slice(i),s=r[0];if(!s||i&&isWE(s)||!free(id,s))continue;
+   let ok=true;for(let k=1;k<=gap;k++)if(R[addD(s,-k)]===id)ok=false;if(!ok)continue;
    const props=[];
    [...p.allow,'we'].forEach(k=>{let b=null;
-    if(k==='week')b=run;
-    else if(k==='werk'&&!we){b=[];for(const x of run){if(isWE(x))break;b.push(x)}}
-    else if(k==='we'&&we){b=[];for(const x of run){if(!isWE(x))break;b.push(x)}}
-    else if(k==='kort')b=run.slice(0,p.n);
-    else if(k==='dag'&&R[addD(d,-1)]!==id&&R[addD(d,1)]!==id)b=[d];
+    if(k==='week')b=r;
+    else if(k==='werk'&&!we){b=[];for(const x of r){if(isWE(x))break;b.push(x)}}
+    else if(k==='we'&&we){b=[];for(const x of r){if(!isWE(x))break;b.push(x)}}
+    else if(k==='kort')b=r.slice(0,p.n);
+    else if(k==='dag'&&!i&&R[addD(s,-1)]!==id&&R[addD(s,1)]!==id)b=[s];
     if(!b||!b.length)return;
+    // Stoppen aan een vaste vrije dag is normaal voor deze arts en telt niet als ingekort blok.
+    const v=b.findIndex(x=>vrij(id,x));if(v>0)b=b.slice(0,v);
     const full=b.length;let t=0;while(t<b.length&&free(id,b[t]))t++;b=b.slice(0,t);
     while(b.length&&[...Array(gap).keys()].some(k=>R[addD(b.at(-1),k+1)]===id))b.pop();
     if(b.length)props.push({b,cut:b.length<full})});
@@ -157,7 +167,7 @@ function auto(ym,ow){const R={...S.R},days=monthDays(ym),y=ym.slice(0,4),gap=+cf
    const f=+doc.factor||1,load=(c.wk[id]+W*c.we[id])/f;
    const hw=props[0].b.some(isWE);
    opts.push({id,b:props[0].b,sc:(props[0].cut?1e6:0)+(we?c.we[id]/f*10+load*0.01:c.wk[id]/f+(hw?W*(c.we[id]/f-mWe()):0))+Math.random()*1e-3})}
-  if(!opts.length){miss.push(d);continue}
+  if(!opts.length){miss.push(d);break}
   const best=opts.sort((x,z)=>x.sc-z.sc)[0];
   best.b.forEach(x=>{R[x]=best.id;n++;c[isWE(x)?'we':'wk'][best.id]++})}
  const o={};days.forEach(s=>{if(R[s])o[s.slice(8)]=R[s]});return{o,n,miss}}
@@ -170,15 +180,17 @@ V.planning=()=>{if(!me)return pickMe();const ym=S.pm||S.ym,days=monthDays(ym),of
  <p class="small muted">${cnt} dag(en) aangeduid in ${mLabel(ym)}.</p>
  ${dr(me)?.wacht===false?'<h2 style="margin-top:28px">Mijn wachtpatroon</h2><p class="muted">Je neemt niet deel aan het wachtsysteem.</p>':`<h2 style="margin-top:28px">Mijn wachtpatroon</h2><p class="muted">In welke blokken mag je automatisch ingepland worden? Vink alles aan wat voor jou past; bij het verdelen krijg je bij voorkeur het langste blok dat je toelaat.</p>
  <div class="f" id="pf" style="display:grid;gap:8px">${Object.entries(BL).map(([k,v])=>`<label class="bar" style="margin:0"><input type="checkbox" class="pa" value="${k}"${pref(me).allow.includes(k)?' checked':''}${S.ro?' disabled':''}> ${v}${k==='kort'?` van max. <select id="pn" aria-label="Aantal dagen"${S.ro?' disabled':''}>${[2,3,4,5,6].map(n=>`<option${n===pref(me).n?' selected':''}>${n}</option>`).join('')}</select> dagen`:''}</label>`).join('')}
- <p class="small muted" style="margin:0">Weekends kunnen altijd aan iedereen toegewezen worden, zodat iedereen ongeveer evenveel weekenddagen doet. Korte blokken mogen over het weekend lopen (bv. ma–do en vr–zo). Losse dagen geeft een patroon van om de andere dag.</p></div>`}</section>
+ <p class="small muted" style="margin:0">Weekends kunnen altijd aan iedereen toegewezen worden, zodat iedereen ongeveer evenveel weekenddagen doet. Korte blokken mogen over het weekend lopen (bv. ma–do en vr–zo). Losse dagen geeft een patroon van om de andere dag.</p>
+ <label style="display:grid;gap:4px;margin-top:10px;font-weight:600">Mag je van wacht zijn op je vaste vrije dagen?<select id="pvr"${S.ro?' disabled':''}>${Object.entries(VR).map(([k,v])=>`<option value="${k}"${pref(me).vrij===k?' selected':''}>${v}</option>`).join('')}</select></label>
+ <p class="small muted" style="margin:0">Jouw vaste vrije dagen: ${esc(vrijTxt(me)||'geen')}. ${isAdmin()?'Je past ze aan onder Team &amp; instellingen.':'Klopt dat niet, vraag dan een beheerder om ze aan te passen.'} Sla je ze over, dan wordt een volledige week voor jou opgesplitst. Weekends en feestdagen veranderen niet.</p></div>`}</section>
  <section><h2>Afwezigheid melden</h2>${S.ro?'<p class="muted">Alleen-lezen toegang.</p>':`<form class="f" id="af"><label>Arts<select id="adr">${locked()?`<option value="${esc(me)}">${esc(nm(me))}</option>`:dopt(me)}</select></label>
  <div class="row"><label>Soort<select id="aty">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><label>Opmerking<input id="ant" maxlength="80" placeholder="bv. congres APA, Lissabon"></label></div>
  <div class="row"><label>Van<input type="date" id="afr" required></label><label>Tot en met<input type="date" id="ato" required></label></div><button class="pri">Afwezigheid toevoegen</button></form>`}
  <h3>Komende afwezigheden van de dienst</h3>${mine.length?'<ul class="list">'+mine.map(a=>`<li><span><i class="dot" style="background:${esc(dr(a.dr)?.color)}"></i><b>${esc(nm(a.dr))}</b> · ${esc(TYPES[a.type])}<br><span class="small muted">${esc(fmt(a.from))}${a.to!==a.from?' – '+esc(fmt(a.to)):''}${a.note?' · '+esc(a.note):''}</span></span>${S.ro||(locked()&&a.dr!==me)?'':`<button class="sm" data-ad="${esc(a.id)}">Verwijderen</button>`}</li>`).join('')+'</ul>':'<div class="empty">Geen geplande afwezigheden.</div>'}</section></div>`};
 V.planning.bind=()=>{if(!me)return bindMe();
  const sp=()=>{const allow=[...document.querySelectorAll('.pa:checked')].map(i=>i.value);if(!allow.length){toast('Kies minstens één soort blok');render();return}
-  const v={allow,n:+$('#pn').value};S.pref[me]=v;put('pref/'+me,v);toast('Wachtpatroon bewaard');render()};
- document.querySelectorAll('.pa').forEach(i=>i.onchange=sp);if($('#pn'))$('#pn').onchange=sp;
+  const v={allow,n:+$('#pn').value,vrij:$('#pvr').value};S.pref[me]=v;put('pref/'+me,v);toast('Wachtpatroon bewaard');render()};
+ document.querySelectorAll('.pa').forEach(i=>i.onchange=sp);if($('#pn'))$('#pn').onchange=sp;if($('#pvr'))$('#pvr').onchange=sp;
  $('#ppv').onclick=()=>{S.pm=shiftM(S.pm||S.ym,-1);render()};$('#pnx').onclick=()=>{S.pm=shiftM(S.pm||S.ym,1);render()};
  document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const s=new Set(S.des[me]||[]),d=b.dataset.x;s.has(d)?s.delete(d):s.add(d);
   const keep=[...s].filter(x=>x>=addD(TODAY,-400)).sort();S.des[me]=new Set(keep);put('des/'+me,{dates:keep});render()});
@@ -202,12 +214,12 @@ V.wissels=()=>{if(!me)return pickMe();
  <label>In ruil voor een wacht van die collega (optioneel)<select id="sx" disabled><option value="">Geen ruil — gewoon overnemen</option></select></label>
  <label>Bericht<input id="sn" maxlength="120" placeholder="bv. familiefeest, kan jij overnemen?"></label><p class="small muted" id="sw"></p><button class="pri">Verzoek versturen</button></form>`:'<div class="empty">Je hebt geen komende wachten.</div>'}
  <h3>Mijn openstaande verzoeken</h3>${out.length?'<ul class="list">'+out.map(w=>`<li><span>${line(w)}</span><button class="sm" data-c="${esc(w.id)}">Intrekken</button></li>`).join('')+'</ul>':'<p class="muted">Geen.</p>'}</section>
- <section><h2>Verzoeken voor mij</h2>${inc.length?'<ul class="list">'+inc.map(w=>{const wd=monthDaysRange(w.date,w.dateEnd||w.date),warn=[wd.some(x=>absent(me,x))&&'je bent afwezig',wd.some(x=>noWacht(me,x))&&'je desideratum'].filter(Boolean);
+ <section><h2>Verzoeken voor mij</h2>${inc.length?'<ul class="list">'+inc.map(w=>{const wd=monthDaysRange(w.date,w.dateEnd||w.date),warn=[wd.some(x=>absent(me,x))&&'je bent afwezig',wd.some(x=>noWacht(me,x))&&'je desideratum',wd.some(x=>vrij(me,x))&&'je vaste vrije dag'].filter(Boolean);
   return `<li><span>${line(w)}${warn.length?'<br><span class="small pos">Let op: '+esc(warn.join(', '))+'</span>':''}</span>${S.ro?'':`<span class="bar" style="margin:0"><button class="sm pri" data-ok="${esc(w.id)}">Aanvaarden</button>${w.to?`<button class="sm" data-no="${esc(w.id)}">Weigeren</button>`:''}</span>`}</li>`}).join('')+'</ul>':'<div class="empty">Geen openstaande verzoeken.</div>'}
  <h3>Recente wissels</h3>${hist.length?'<ul class="list">'+hist.map(w=>`<li><span class="small">${line(w)}${w.taker&&!w.to?' → '+esc(nm(w.taker)):''}</span><span class="tag">${esc(w.status)}</span></li>`).join('')+'</ul>':'<p class="muted">Nog geen wissels.</p>'}</section></div>`};
 V.wissels.bind=()=>{if(!me)return bindMe();
  const upd=()=>{const t=$('#st').value,x=$('#sx');x.disabled=!t;x.innerHTML='<option value="">Geen ruil — gewoon overnemen</option>'+(t?runOpts(t,''):'');
-  const d=rng($('#sd').value),w=t?[d.some(x=>absent(t,x))&&'is afwezig',d.some(x=>noWacht(t,x))&&'heeft een desideratum in die periode'].filter(Boolean):[];$('#sw').textContent=w.length?nm(t)+' '+w.join(' en ')+'.':''};
+  const d=rng($('#sd').value),w=t?[d.some(x=>absent(t,x))&&'is afwezig',d.some(x=>noWacht(t,x))&&'heeft een desideratum in die periode',d.some(x=>vrij(t,x))&&'is dan standaard vrij'].filter(Boolean):[];$('#sw').textContent=w.length?nm(t)+' '+w.join(' en ')+'.':''};
  if($('#sf')){$('#st').onchange=upd;$('#sd').onchange=upd;upd();
   $('#sf').onsubmit=e=>{e.preventDefault();const id='w'+Date.now().toString(36);const[a,b]=$('#sd').value.split('|'),[c,z]=($('#sx').value||'|').split('|');put('swaps/'+id,{from:me,date:a,dateEnd:b,to:$('#st').value,toDate:c,toDateEnd:z,note:$('#sn').value.trim(),status:'open',ts:Date.now(),dd:perMaand([...monthDaysRange(a,b),...(c?monthDaysRange(c,z):[])])});pre='';toast('Verzoek verstuurd')}}
  const W=id=>S.swaps.find(w=>w.id===id),st=(w,s,x)=>{const{id,...r}=w;put('swaps/'+id,{...r,status:s,...x})};

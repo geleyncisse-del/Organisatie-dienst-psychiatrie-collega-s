@@ -61,6 +61,7 @@ Wie zijn wachtwoord vergeet en ook die mail niet krijgt: verwijder het account i
 Open de website en kies **Zet op beginscherm** (iPhone, Safari) of **Toevoegen aan startscherm** (Android, Chrome).
 
 ## Goed om te weten
+- Vaste vrije dagen tellen standaard niet mee bij het automatisch verdelen, want de wachten zijn telefonisch. Elke arts kan onder **Mijn wachtpatroon** kiezen om op volledig (of ook half) vrije dagen niet ingepland te worden.
 - De app stuurt geen meldingen. Een nieuw wisselverzoek zie je als cijfer bij **Wachtwissels** wanneer je de app opent.
 - Download af en toe een back-up onder **Team & instellingen**.
 - Het rooster bevat persoonsgegevens, en "Ziekte" is een gezondheidsgegeven. Laat dit nakijken door de functionaris voor gegevensbescherming (DPO) van het ziekenhuis voor je het met het team gebruikt.
