@@ -49,7 +49,12 @@ test('zonder bevestigde mail enkel met de juiste toegangscode', async () => {
   await nee(getDocs(collection(g, 'months')));
   await nee(getDocs(collection(als('twee@x.be', false, 'x'), 'months')));
   await nee(getDocs(collection(als('vreemd@x.be', false, 'code-een'), 'months')));
-  await nee(getDoc(doc(als('vreemd@x.be', false), 'leden/vreemd@x.be')));
+  await ja(getDoc(doc(als('vreemd@x.be', false), 'leden/vreemd@x.be'))); // bestaat niet: app kan dat melden
+  await nee(getDoc(doc(als('vreemd@x.be', false), 'leden/een@x.be')));
+  await ja(getDoc(doc(f, 'regels/v3')));
+  await nee(setDoc(doc(f, 'regels/v3'), {}));
+  await ja(setDoc(doc(baas, 'leden/een@x.be'), { rol: 'lid', dr: 'd1', uid: ' code-een ' }));
+  await ja(getDocs(collection(f, 'months')));
 });
 test('leden lezen het rooster maar niet de ledenlijst', async () => {
   const f = als('Een@x.be');

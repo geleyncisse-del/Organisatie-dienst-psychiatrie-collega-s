@@ -52,10 +52,15 @@ export function connect(conf) {
     },
 
     // Mag deze gebruiker binnen? Ook zonder bevestigde mail, als een beheerder de code invulde.
-    async magBinnen(mail) {
-      if (await this.refresh()) return true;
-      try { return (await F.getDocFromServer(ref('leden/' + mail))).exists(); }
-      catch (e) { if (e?.code === 'permission-denied') return false; throw e; }
+    // Geeft 'ok', of de reden: 'onbekend' (adres niet in de lijst), 'regels' (oude regels), 'code'.
+    async status(mail) {
+      if (await this.refresh()) return 'ok';
+      const mag = async p => {
+        try { return (await F.getDocFromServer(ref(p))).exists() ? 'ja' : 'leeg'; }
+        catch (e) { if (e?.code === 'permission-denied') return 'nee'; throw e; }
+      };
+      if (await mag('regels/v3') === 'nee') return 'regels';
+      return { ja: 'ok', leeg: 'onbekend', nee: 'code' }[await mag('leden/' + mail)];
     },
 
     /* ---- lezen ---- */

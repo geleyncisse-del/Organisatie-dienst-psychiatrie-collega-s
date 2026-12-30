@@ -292,6 +292,10 @@ function bindBackup(){if(!$('#bx'))return;
 /* ---------- aanmelden ---------- */
 const AF={'auth/invalid-credential':'E-mailadres of wachtwoord klopt niet.','auth/wrong-password':'E-mailadres of wachtwoord klopt niet.','auth/user-not-found':'E-mailadres of wachtwoord klopt niet.','auth/email-already-in-use':'Er bestaat al een account met dit adres. Meld je aan of kies “Wachtwoord vergeten”.','auth/weak-password':'Kies een sterker wachtwoord.','auth/password-does-not-meet-requirements':'Kies een sterker wachtwoord.','auth/invalid-email':'Dat e-mailadres klopt niet.','auth/too-many-requests':'Te veel pogingen. Wacht even en probeer opnieuw.','auth/network-request-failed':'Geen verbinding. Controleer je internet of het ziekenhuisnetwerk.','auth/user-disabled':'Dit account is uitgeschakeld.'};
 const af=e=>{console.error(e);return AF[e?.code]||'Er ging iets mis'+(e?.code?' ('+e.code+')':'')+'.'};
+const NB={
+ regels:()=>'De nieuwste regels zijn nog niet gepubliceerd. Beheerder: plak in Firebase bij Firestore Database → Regels de volledige inhoud van firestore.rules, klik op Publiceren en probeer het na een minuut opnieuw.',
+ onbekend:()=>'Het adres '+S.user.email.toLowerCase()+' staat niet in de lijst. Beheerder: controleer de schrijfwijze, en of het document rechtstreeks in de verzameling “leden” staat.',
+ code:()=>'Je adres staat in de lijst, maar de toegangscode ontbreekt of is niet dezelfde als de code hieronder. Beheerder: het veld heet “uid”, is van het type string en bevat enkel deze code, zonder aanhalingstekens.'};
 let modus='in';
 const A={
  laden:()=>S.stale?'<div class="note warn">De server is nog niet bereikbaar. Controleer je verbinding; de app blijft proberen.</div>':'<p class="muted">Rooster laden…</p>',
@@ -315,7 +319,7 @@ function bindAuth(){
   try{if(modus==='vergeten'){await db.resetMail(m);modus='in';render();toast('Als er een account bestaat voor dit adres, is de mail onderweg')}
    else await db[modus==='nieuw'?'signup':'login'](m,$('#gp').value,$('#gb').checked)}
   catch(x){err(af(x));b.disabled=false}};
- if($('#gv'))$('#gv').onclick=async()=>{try{if(!await db.magBinnen(S.user.email.toLowerCase()))return err('Het adres is nog niet bevestigd en de code is nog niet ingevuld.');toegang()}catch(x){err(af(x))}};
+ if($('#gv'))$('#gv').onclick=async()=>{try{err('Even controleren…');const r=await db.status(S.user.email.toLowerCase());if(r!=='ok')return err(NB[r]());toegang()}catch(x){err(af(x))}};
  if($('#gc'))$('#gc').onclick=async()=>{try{await navigator.clipboard.writeText(S.user.uid);toast('Code gekopieerd')}catch(e){toast('Kopiëren lukte niet; selecteer de code zelf')}};
  if($('#gh'))$('#gh').onclick=async()=>{try{await db.verifyMail();toast('Mail opnieuw verstuurd')}catch(x){err(af(x))}}}
 
@@ -369,7 +373,7 @@ async function begin(){render();
  me='';
  try{db=(await import('./store.js')).connect(conf)}catch(e){console.error(e);S.auth='fout';return render()}
  db.onUser(async u=>{S.user=u;if(!u){stop.forEach(f=>f());stop=[];S.lid=null;S.auth='uit';return render()}
-  let ok=u.emailVerified;if(!ok)try{ok=await db.magBinnen(u.email.toLowerCase())}catch(e){}
+  let ok=u.emailVerified;if(!ok)try{ok=await db.status(u.email.toLowerCase())==='ok'}catch(e){}
   if(!ok){S.auth='bevestig';return render()}toegang()});
  addEventListener('offline',()=>{S.stale=true;vers()});addEventListener('online',()=>{S.stale=false;vers()})}
 begin();

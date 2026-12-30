@@ -12,7 +12,7 @@ service cloud.firestore {
     function lidPad() { return /databases/$(db)/documents/leden/$(mail()); }
     function lid() { return get(lidPad()).data; }
     function zeker(l) {
-      return request.auth.token.email_verified == true || l.get('uid', '') == request.auth.uid;
+      return request.auth.token.email_verified == true || l.get('uid', '').trim() == request.auth.uid;
     }
     function isLid() { return request.auth != null && exists(lidPad()) && zeker(lid()); }
     function beheer() { return isLid() && lid().rol == 'beheerder'; }
@@ -23,7 +23,7 @@ service cloud.firestore {
     match /leden/{email} {
       allow get: if beheer() || (request.auth != null && mail() == email
         && (request.auth.token.email_verified == true
-            || (resource != null && zeker(resource.data))));
+            || resource == null || zeker(resource.data)));
       allow list: if beheer();
       // Een beheerder kan zichzelf niet per ongeluk buitensluiten.
       allow create, update: if beheer()
@@ -34,6 +34,11 @@ service cloud.firestore {
         && request.resource.data.rol in ['beheerder', 'lid']
         && (email != mail() || request.resource.data.rol == 'beheerder');
       allow delete: if beheer() && email != mail();
+    }
+
+    // Leeg document waarmee de app nagaat of deze versie van de regels gepubliceerd is.
+    match /regels/{versie} {
+      allow get: if versie == 'v3';
     }
 
     match /cfg/{id} {
