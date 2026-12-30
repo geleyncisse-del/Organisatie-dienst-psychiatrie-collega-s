@@ -1,31 +1,35 @@
 rules_version = '2';
 
 // Toegang tot het wachtrooster.
-// - Alleen wie in "leden" staat (document-id = e-mailadres in kleine letters) en
-//   zijn e-mailadres bevestigd heeft, kan iets lezen.
+// - Alleen wie in "leden" staat (document-id = e-mailadres in kleine letters) kan iets
+//   lezen, en enkel als vaststaat dat het adres echt van die persoon is: via de
+//   bevestigingsmail, of doordat een beheerder de toegangscode (veld "uid") invulde.
 // - rol "beheerder": mag alles. rol "lid": enkel eigen gegevens en wissels.
 service cloud.firestore {
   match /databases/{db}/documents {
 
-    function ingelogd() {
-      return request.auth != null && request.auth.token.email_verified == true;
-    }
     function mail() { return request.auth.token.email.lower(); }
     function lidPad() { return /databases/$(db)/documents/leden/$(mail()); }
-    function isLid() { return ingelogd() && exists(lidPad()); }
     function lid() { return get(lidPad()).data; }
+    function zeker(l) {
+      return request.auth.token.email_verified == true || l.get('uid', '') == request.auth.uid;
+    }
+    function isLid() { return request.auth != null && exists(lidPad()) && zeker(lid()); }
     function beheer() { return isLid() && lid().rol == 'beheerder'; }
     function eigen(arts) {
       return isLid() && (lid().rol == 'beheerder' || (lid().dr != '' && lid().dr == arts));
     }
 
     match /leden/{email} {
-      allow get: if (ingelogd() && mail() == email) || beheer();
+      allow get: if beheer() || (request.auth != null && mail() == email
+        && (request.auth.token.email_verified == true
+            || (resource != null && zeker(resource.data))));
       allow list: if beheer();
       // Een beheerder kan zichzelf niet per ongeluk buitensluiten.
       allow create, update: if beheer()
         && email == email.lower()
-        && request.resource.data.keys().hasOnly(['dr', 'rol'])
+        && request.resource.data.keys().hasOnly(['dr', 'rol', 'uid'])
+        && request.resource.data.get('uid', '') is string
         && request.resource.data.dr is string
         && request.resource.data.rol in ['beheerder', 'lid']
         && (email != mail() || request.resource.data.rol == 'beheerder');

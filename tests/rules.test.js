@@ -5,7 +5,7 @@ import { initializeTestEnvironment, assertSucceeds as ja, assertFails as nee } f
 import { doc, getDoc, getDocs, collection, setDoc, deleteDoc, updateDoc, writeBatch } from 'firebase/firestore';
 
 let env;
-const als = (mail, ok = true) => env.authenticatedContext(mail, { email: mail, email_verified: ok }).firestore();
+const als = (mail, ok = true, uid = mail.replace(/\W/g, '')) => env.authenticatedContext(uid, { email: mail, email_verified: ok }).firestore();
 const wissel = { from: 'd1', to: 'd2', date: '2027-01-04', dateEnd: '2027-01-05', toDate: '', toDateEnd: '', note: '', status: 'open', ts: 1, dd: { '2027-01': ['04', '05'] } };
 const abs = (dr, x) => ({ dr, type: 'verlof', from: '2027-01-01', to: '2027-01-02', note: '', ts: 1, ...x });
 
@@ -34,6 +34,22 @@ test('buitenstaanders zien niets', async () => {
   for (const f of [env.unauthenticatedContext().firestore(), als('vreemd@x.be'), als('een@x.be', false)])
     for (const p of ['cfg/main', 'months/2027-01', 'abs/a1', 'swaps/w1', 'leden/een@x.be']) await nee(getDoc(doc(f, p)));
   await nee(setDoc(doc(als('vreemd@x.be'), 'leden/vreemd@x.be'), { rol: 'beheerder', dr: '' }));
+});
+test('zonder bevestigde mail enkel met de juiste toegangscode', async () => {
+  const baas = als('baas@x.be');
+  await ja(setDoc(doc(baas, 'leden/een@x.be'), { rol: 'lid', dr: 'd1', uid: 'code-een' }));
+  const f = als('een@x.be', false, 'code-een');
+  await ja(getDoc(doc(f, 'leden/een@x.be')));
+  await ja(getDocs(collection(f, 'months')));
+  await ja(setDoc(doc(f, 'des/d1'), { dates: [] }));
+  await nee(updateDoc(doc(f, 'leden/een@x.be'), { rol: 'beheerder' }));
+  // iemand anders die een account maakt met hetzelfde of een ander adres
+  const g = als('een@x.be', false, 'andere-code');
+  await nee(getDoc(doc(g, 'leden/een@x.be')));
+  await nee(getDocs(collection(g, 'months')));
+  await nee(getDocs(collection(als('twee@x.be', false, 'x'), 'months')));
+  await nee(getDocs(collection(als('vreemd@x.be', false, 'code-een'), 'months')));
+  await nee(getDoc(doc(als('vreemd@x.be', false), 'leden/vreemd@x.be')));
 });
 test('leden lezen het rooster maar niet de ledenlijst', async () => {
   const f = als('Een@x.be');

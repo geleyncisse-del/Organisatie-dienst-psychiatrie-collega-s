@@ -51,6 +51,13 @@ export function connect(conf) {
       return auth.currentUser.emailVerified;
     },
 
+    // Mag deze gebruiker binnen? Ook zonder bevestigde mail, als een beheerder de code invulde.
+    async magBinnen(mail) {
+      if (await this.refresh()) return true;
+      try { return (await F.getDocFromServer(ref('leden/' + mail))).exists(); }
+      catch (e) { if (e?.code === 'permission-denied') return false; throw e; }
+    },
+
     /* ---- lezen ---- */
     onLid: (mail, cb, err) => F.onSnapshot(ref('leden/' + mail), { includeMetadataChanges: true }, s => {
       if (!s.exists() && s.metadata.fromCache) return; // offline: nog geen antwoord

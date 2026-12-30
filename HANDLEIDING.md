@@ -35,7 +35,7 @@ Dit doe je één keer. Je hebt een Google-account en je GitHub-account nodig. Be
 3. Na enkele minuten staat het adres van de website bovenaan die pagina.
 
 ## 8. Eerste keer aanmelden
-1. Open de website, kies **Account aanmaken** met het e-mailadres uit stap 6 en klik op de link in de bevestigingsmail.
+1. Open de website, kies **Account aanmaken** met het e-mailadres uit stap 6 en klik op de link in de bevestigingsmail. Komt die mail niet aan, volg dan [Geen bevestigingsmail](#geen-bevestigingsmail).
 2. Ga naar **Team & instellingen**. Zet onderaan een back-up terug, of maak een nieuw team aan.
 3. Koppel jezelf aan je naam: vul onder **Toegang voor collega's** je eigen e-mailadres in, kies je naam en de rol **Beheerder**.
 4. Maak minstens één collega ook beheerder, zodat het rooster niet van één persoon afhangt.
@@ -48,6 +48,14 @@ Voeg onder **Toegang voor collega's** hun e-mailadres toe, klik op **Kopieer uit
 - **Lid zonder gekoppelde arts**: kan enkel meekijken, bijvoorbeeld het secretariaat.
 
 Vertrekt iemand? Klik naast het adres op **Verwijderen**. De toegang stopt meteen.
+
+## Geen bevestigingsmail
+De mail komt van een algemeen Firebase-adres en wordt door sommige mailboxen tegengehouden. Zonder mail gaat het zo:
+
+- **Een collega** ziet op het scherm een persoonlijke toegangscode en bezorgt die aan een beheerder. Die vult het e-mailadres van de collega in onder **Toegang voor collega's**, controleert de naam en de rol, plakt de code in **Toegangscode** en klikt op **Toevoegen of aanpassen**. De collega klikt daarna op **Verder**. Vul een code enkel in als je zeker weet dat ze van die collega zelf komt.
+- **De eerste beheerder** doet dit zelf in Firebase: open **Firestore Database → Gegevens → leden**, klik op het document met je e-mailadres, kies **Veld toevoegen**, noem het `uid` (type *string*) en plak je code als waarde. Klik daarna op de website op **Verder**.
+
+Wie zijn wachtwoord vergeet en ook die mail niet krijgt: verwijder het account in Firebase onder **Authentication → Gebruikers**. De collega maakt dan een nieuw account aan en bezorgt de nieuwe code.
 
 ## Op de gsm
 Open de website en kies **Zet op beginscherm** (iPhone, Safari) of **Toevoegen aan startscherm** (Android, Chrome).

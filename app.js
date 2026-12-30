@@ -262,15 +262,18 @@ function ledenHtml(){if(!web())return '';
  <p class="muted small">Alleen e-mailadressen in deze lijst kunnen het rooster zien. Voeg iemand toe en stuur de uitnodiging door; die persoon maakt daarna zelf een account aan met dit adres.</p>
  <form class="f" id="lf"><label>E-mailadres<input type="email" id="lm" required autocomplete="off"></label>
  <div class="row"><label>Koppelen aan<select id="ld">${dopt('','Geen arts (bv. secretariaat)')}</select></label><label>Rol<select id="lr"><option value="lid">Lid</option><option value="beheerder">Beheerder</option></select></label></div>
+ <label>Toegangscode (enkel als de bevestigingsmail niet aankomt)<input id="lu" maxlength="128" autocomplete="off"></label><p class="small muted" style="margin:0">Vul een code enkel in als je zeker weet dat ze van die collega zelf komt.</p>
  <p class="small muted" style="margin:0">Een lid beheert eigen desiderata, afwezigheden en wissels. Een beheerder past ook het rooster, het team en deze lijst aan.</p>
  <div class="bar" style="margin:0"><button class="pri">Toevoegen of aanpassen</button><button type="button" id="inv">Kopieer uitnodiging</button></div></form></section>
  <section><h3 style="margin-top:4px">Wie heeft toegang (${S.leden.length})</h3><ul class="list">${[...S.leden].sort((a,b)=>a.id<b.id?-1:1).map(l=>`<li><span style="overflow-wrap:anywhere"><b>${esc(l.id)}</b><br><span class="small muted">${esc(lidTxt(l))}</span></span>${l.id===S.user.email.toLowerCase()?'<span class="tag">jij</span>':`<button class="sm" data-lx="${esc(l.id)}">Verwijderen</button>`}</li>`).join('')}</ul></section></div>`}
 function bindLeden(){if(!$('#lf'))return;
+ $('#lm').onchange=()=>{const l=S.leden.find(x=>x.id===$('#lm').value.trim().toLowerCase());if(l){$('#ld').value=l.dr||'';$('#lr').value=l.rol}};
  $('#lf').onsubmit=e=>{e.preventDefault();const m=$('#lm').value.trim().toLowerCase(),rol=$('#lr').value;if(!MAIL.test(m))return toast('Dat e-mailadres klopt niet');
   if(m===S.user.email.toLowerCase()&&rol!=='beheerder')return toast('Je kan jezelf niet als beheerder verwijderen');
-  put('leden/'+m,{dr:$('#ld').value,rol});toast(m+' heeft toegang')};
- $('#inv').onclick=async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText('Dag collega,\n\nOns wachtrooster staat online: '+u+'\n\n1. Open de link en kies "Account aanmaken".\n2. Gebruik het e-mailadres waarop je dit bericht krijgt en kies een wachtwoord.\n3. Klik op de link in de bevestigingsmail (kijk ook bij ongewenste mail).\n\nDaarna kan je je desiderata, afwezigheden en wachtwissels zelf ingeven.');toast('Uitnodiging gekopieerd')}catch(e){toast('Kopiëren lukte niet; het adres is '+u)}};
- document.querySelectorAll('[data-lx]').forEach(b=>b.onclick=()=>{const l=S.leden.find(x=>x.id===b.dataset.lx);del('leden/'+l.id);toast(l.id+' heeft geen toegang meer',()=>put('leden/'+l.id,{dr:l.dr||'',rol:l.rol}))})}
+  const uid=$('#lu').value.trim()||S.leden.find(l=>l.id===m)?.uid||'';if(uid&&!/^[\w-]{6,128}$/.test(uid))return toast('Die toegangscode klopt niet');
+  put('leden/'+m,{dr:$('#ld').value,rol,...(uid?{uid}:{})});toast(m+' heeft toegang')};
+ $('#inv').onclick=async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText('Dag collega,\n\nOns wachtrooster staat online: '+u+'\n\n1. Open de link en kies "Account aanmaken".\n2. Gebruik het e-mailadres waarop je dit bericht krijgt en kies een wachtwoord.\n3. Klik op de link in de bevestigingsmail. Komt die niet aan? Stuur mij dan de toegangscode die op het scherm staat.\n\nDaarna kan je je desiderata, afwezigheden en wachtwissels zelf ingeven.');toast('Uitnodiging gekopieerd')}catch(e){toast('Kopiëren lukte niet; het adres is '+u)}};
+ document.querySelectorAll('[data-lx]').forEach(b=>b.onclick=()=>{const l=S.leden.find(x=>x.id===b.dataset.lx);del('leden/'+l.id);toast(l.id+' heeft geen toegang meer',()=>put('leden/'+l.id,{dr:l.dr||'',rol:l.rol,...(l.uid?{uid:l.uid}:{})}))})}
 
 /* ---------- back-up ---------- */
 const backupHtml=()=>`<section style="margin-top:32px"><h2>Back-up</h2><p class="muted small">Bewaar af en toe een kopie van alle gegevens. Terugzetten overschrijft wat er onder dezelfde naam al staat.</p>
@@ -300,7 +303,10 @@ const A={
   ${v?'':`<label>Wachtwoord<input type="password" id="gp" required ${n?'minlength="10" autocomplete="new-password"':'autocomplete="current-password"'}></label>${n?'<p class="small muted" style="margin:0">Minstens 10 tekens.</p>':''}<label class="chk"><input type="checkbox" id="gb"> Aangemeld blijven (niet op een gedeelde computer)</label>`}
   <p class="err" id="ge" role="alert"></p><button class="pri">${n?'Account aanmaken':v?'Stuur mij een link':'Aanmelden'}</button></form>
   <div class="bar" style="justify-content:space-between">${modus!=='in'?'<button class="link" data-mo="in">Terug naar aanmelden</button>':'<button class="link" data-mo="nieuw">Account aanmaken</button><button class="link" data-mo="vergeten">Wachtwoord vergeten</button>'}</div></div>`},
- bevestig:()=>`<div class="login"><h2>Bevestig je e-mailadres</h2><p>We stuurden een mail naar <b>${esc(S.user.email)}</b>. Klik op de link in die mail en kom dan hier terug. Niets gekregen? Kijk ook bij ongewenste mail.</p><p class="err" id="ge" role="alert"></p><div class="files"><button class="pri" id="gv">Ik heb bevestigd</button><button id="gh">Mail opnieuw sturen</button></div></div>`,
+ bevestig:()=>`<div class="login"><h2>Bevestig je e-mailadres</h2><p>We stuurden een mail naar <b>${esc(S.user.email)}</b>. Klik op de link in die mail en kom dan hier terug.</p>
+  <div class="files"><button class="pri" id="gv">Verder</button><button id="gh">Mail opnieuw sturen</button></div><p class="err" id="ge" role="alert"></p>
+  <h3>Geen mail gekregen?</h3><p>Sommige mailboxen houden deze mail tegen. Bezorg dan deze persoonlijke toegangscode aan een beheerder, bijvoorbeeld via een berichtje. Zodra die ingevuld is, klik je op <b>Verder</b>.</p>
+  <p class="tile" id="code" style="overflow-wrap:anywhere;user-select:all">${esc(S.user.uid)}</p><button id="gc">Kopieer code</button></div>`,
  geen:()=>`<div class="login"><h2>Nog geen toegang</h2><p>Je bent aangemeld als <b>${esc(S.user.email)}</b>, maar dit adres staat nog niet in de lijst van het wachtrooster. Vraag een beheerder om het toe te voegen. Deze pagina opent vanzelf zodra dat gebeurd is.</p></div>`};
 function bindAuth(){
  document.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{const m=$('#gm').value;modus=b.dataset.mo;render();$('#gm').value=m});
@@ -309,7 +315,8 @@ function bindAuth(){
   try{if(modus==='vergeten'){await db.resetMail(m);modus='in';render();toast('Als er een account bestaat voor dit adres, is de mail onderweg')}
    else await db[modus==='nieuw'?'signup':'login'](m,$('#gp').value,$('#gb').checked)}
   catch(x){err(af(x));b.disabled=false}};
- if($('#gv'))$('#gv').onclick=async()=>{try{if(!await db.refresh())return err('Het adres is nog niet bevestigd.');toegang()}catch(x){err(af(x))}};
+ if($('#gv'))$('#gv').onclick=async()=>{try{if(!await db.magBinnen(S.user.email.toLowerCase()))return err('Het adres is nog niet bevestigd en de code is nog niet ingevuld.');toegang()}catch(x){err(af(x))}};
+ if($('#gc'))$('#gc').onclick=async()=>{try{await navigator.clipboard.writeText(S.user.uid);toast('Code gekopieerd')}catch(e){toast('Kopiëren lukte niet; selecteer de code zelf')}};
  if($('#gh'))$('#gh').onclick=async()=>{try{await db.verifyMail();toast('Mail opnieuw verstuurd')}catch(x){err(af(x))}}}
 
 /* ---------- tekenen ---------- */
@@ -362,7 +369,7 @@ async function begin(){render();
  me='';
  try{db=(await import('./store.js')).connect(conf)}catch(e){console.error(e);S.auth='fout';return render()}
  db.onUser(async u=>{S.user=u;if(!u){stop.forEach(f=>f());stop=[];S.lid=null;S.auth='uit';return render()}
-  let ok=u.emailVerified;if(!ok)try{ok=await db.refresh()}catch(e){}
+  let ok=u.emailVerified;if(!ok)try{ok=await db.magBinnen(u.email.toLowerCase())}catch(e){}
   if(!ok){S.auth='bevestig';return render()}toegang()});
  addEventListener('offline',()=>{S.stale=true;vers()});addEventListener('online',()=>{S.stale=false;vers()})}
 begin();
